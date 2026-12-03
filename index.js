@@ -224,20 +224,21 @@ async function genPersonality(c) {
 }
 
 /* ---- alternate greetings ---- */
-async function genAlternateGreeting(c, scenario, index, count, specific) {
-    const system = String(specific || DEFAULT_ALTERNATE_GREETING_PROMPT).trim();
-    const prompt = 'Write alternate greeting ' + (index + 1) + ' of ' + count + ' for this SillyTavern character. Follow the custom greeting prompt above. Keep the character in-character, preserve established facts, do not write the user’s actions or dialogue, and output only the greeting itself.' +
+async function genAlternateGreeting(c, scenario, index, count, mainPrompt, specific) {
+    const system = String(mainPrompt || DEFAULT_ALTERNATE_GREETING_GENERAL_PROMPT).trim() +
+        '\\n\\nAdditional instructions for this greeting:\\n' + String(specific || DEFAULT_ALTERNATE_GREETING_PROMPT).trim();
+    const prompt = 'Write alternate greeting ' + (index + 1) + ' of ' + count + ' for this SillyTavern character. Follow the main greeting prompt and the additional instructions for this greeting. Treat the individual instructions as refinements to the main prompt, not replacements. Keep the character in-character, preserve established facts, do not write the user’s actions or dialogue, and output only the greeting itself.' +
         (String(scenario || '').trim() ? '\n\nShared scenario: ' + String(scenario).trim() : '') +
         '\n\n' + extra() + '\n\n' + cardText(c);
     const out = cleanSourceText(stripFence(await llm(system, prompt)));
     if (!out) throw new Error('The AI returned an empty alternate greeting.');
     return out;
 }
-async function genAlternateGreetings(c, scenario, prompts, onProgress) {
+async function genAlternateGreetings(c, scenario, mainPrompt, prompts, onProgress) {
     const greetings = [];
     for (let i = 0; i < prompts.length; i++) {
         onProgress?.(i);
-        greetings.push(await genAlternateGreeting(c, scenario, i, prompts.length, prompts[i]));
+        greetings.push(await genAlternateGreeting(c, scenario, i, prompts.length, mainPrompt, prompts[i]));
     }
     return greetings;
 }
@@ -421,13 +422,14 @@ function build() {
     const greetingsSection = section('03', 'Alternate greetings', 'Select exactly one character above. Give every greeting its own prompt, then generate and save.');
     const greetingCount = node('input', 'text_pole'); greetingCount.type = 'number'; greetingCount.min = 1; greetingCount.max = 20; greetingCount.value = settings().alternateGreetingCount;
     const greetingScenario = node('textarea', 'text_pole'); greetingScenario.rows = 2; greetingScenario.placeholder = 'Optional shared scenario'; greetingScenario.value = settings().alternateGreetingScenario;
+    const greetingMainPrompt = node('textarea', 'text_pole ta-code'); greetingMainPrompt.rows = 4; greetingMainPrompt.value = settings().alternateGreetingGeneralPrompt || DEFAULT_ALTERNATE_GREETING_GENERAL_PROMPT; greetingMainPrompt.placeholder = 'Shared instructions for every greeting';
     const promptEditors = node('div', 'ta-results');
     const greetingGenerate = node('button', 'menu_button ta-button ta-button-primary', 'Generate greetings'); greetingGenerate.type = 'button';
     const greetingSave = node('button', 'menu_button ta-button ta-button-primary', 'Save to character'); greetingSave.type = 'button'; greetingSave.disabled = true;
     const greetingOutput = node('div', 'ta-results');
     const greetingTop = node('div', 'ta-settings-grid');
     greetingTop.append(field('Number of greetings', greetingCount), field('Shared scenario (optional)', greetingScenario));
-    greetingsSection.append(greetingTop, node('p', 'ta-muted', 'Individual prompts'), promptEditors, greetingGenerate, greetingOutput, greetingSave);
+    greetingsSection.append(greetingTop, field('Main greeting prompt (applies to every greeting)', greetingMainPrompt), node('p', 'ta-muted', 'Additional individual prompts'), promptEditors, greetingGenerate, greetingOutput, greetingSave);
 
     let pendingGreetings = null, pendingGreetingAvatar = null;
     const getGreetingPrompts = () => {
@@ -440,6 +442,7 @@ function build() {
         const cfg = settings();
         cfg.alternateGreetingCount = Math.max(1, Math.min(20, Math.round(Number(greetingCount.value) || 3)));
         cfg.alternateGreetingScenario = greetingScenario.value;
+        cfg.alternateGreetingGeneralPrompt = greetingMainPrompt.value;
         cfg.alternateGreetingPrompts = [...promptEditors.querySelectorAll('textarea')].map(el => el.value);
         greetingCount.value = cfg.alternateGreetingCount;
         persist();
@@ -466,6 +469,7 @@ function build() {
         persistGreetingSettings();
     });
     greetingScenario.addEventListener('change', persistGreetingSettings);
+    greetingMainPrompt.addEventListener('input', persistGreetingSettings);
     drawGreetingPrompts();
 
     greetingGenerate.addEventListener('click', async (event) => {
@@ -492,7 +496,7 @@ function build() {
         greetingOutput.replaceChildren();
         lock(true);
         try {
-            const generated = await genAlternateGreetings(c, greetingScenario.value, prompts, i => {
+            const generated = await genAlternateGreetings(c, greetingScenario.value, greetingMainPrompt.value, prompts, i => {
                 status(message, 'Generating greeting ' + (i + 1) + ' of ' + prompts.length + ' for ' + cname(c) + '…');
             });
             generated.forEach((g, i) => {
