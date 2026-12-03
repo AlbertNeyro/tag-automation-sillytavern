@@ -226,7 +226,7 @@ async function genPersonality(c) {
 /* ---- alternate greetings ---- */
 async function genAlternateGreeting(c, scenario, index, count, mainPrompt, specific) {
     const system = String(mainPrompt || DEFAULT_ALTERNATE_GREETING_GENERAL_PROMPT).trim() +
-        '\\n\\nAdditional instructions for this greeting:\\n' + String(specific || DEFAULT_ALTERNATE_GREETING_PROMPT).trim();
+        '\n\nAdditional instructions for this greeting:\n' + String(specific || DEFAULT_ALTERNATE_GREETING_PROMPT).trim();
     const prompt = 'Write alternate greeting ' + (index + 1) + ' of ' + count + ' for this SillyTavern character. Follow the main greeting prompt and the additional instructions for this greeting. Treat the individual instructions as refinements to the main prompt, not replacements. Keep the character in-character, preserve established facts, do not write the user’s actions or dialogue, and output only the greeting itself.' +
         (String(scenario || '').trim() ? '\n\nShared scenario: ' + String(scenario).trim() : '') +
         '\n\n' + extra() + '\n\n' + cardText(c);
