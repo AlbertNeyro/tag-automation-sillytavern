@@ -428,7 +428,6 @@ function build() {
     const greetingOutput = node('div', 'ta-results');
     greetingsSection.append(greetingFields, greetingGenerate, greetingOutput, greetingSave);
     greetingSave.disabled = true;
-    panel.append(greetingsSection);
 
     const greetingConfigSave = () => {
         const cfg = settings();
@@ -515,7 +514,7 @@ function build() {
     const cleanBtn = node('button', 'menu_button ta-button ta-button-danger', 'Clean selected metadata on selected characters');
     clean.append(checks, cleanBtn);
 
-    panel.append(header, opts, choose, work, view, clean, message); host.append(panel);
+    panel.append(header, opts, choose, work, greetingsSection, view, clean, message); host.append(panel);
 
     /* ---------------- state ---------------- */
     const selected = new Set(), store = new Map();
