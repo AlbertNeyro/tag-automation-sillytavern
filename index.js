@@ -32,12 +32,12 @@ function settings() {
     const c = ctx();
     if (!c?.extensionSettings) return { ...DEFAULTS };
     const s = (c.extensionSettings[KEY] ??= {});
-    for (const [k, v] of Object.entries(DEFAULTS)) if (s[k] === undefined) s[k] = Array.isArray(v) ? [...v] : v;
     if (!Array.isArray(s.alternateGreetingPrompts)) {
         const legacy = typeof s.alternateGreetingPrompt === 'string' && s.alternateGreetingPrompt.trim() ? s.alternateGreetingPrompt : DEFAULT_ALTERNATE_GREETING_PROMPT;
         s.alternateGreetingPrompts = Array.from({ length: Math.max(1, Math.min(20, Number(s.alternateGreetingCount) || 3)) }, () => legacy);
         delete s.alternateGreetingPrompt;
     }
+    for (const [k, v] of Object.entries(DEFAULTS)) if (s[k] === undefined) s[k] = Array.isArray(v) ? [...v] : v;
     return s;
 }
 const persist = () => ctx()?.saveSettingsDebounced?.();
