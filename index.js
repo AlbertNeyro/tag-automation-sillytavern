@@ -223,10 +223,10 @@ async function genAlternateGreeting(c, scenario, index, count) {
     const cfg = settings();
     const system = (cfg.alternateGreetingGeneralPrompt || DEFAULT_ALTERNATE_GREETING_GENERAL_PROMPT).trim();
     const specific = (cfg.alternateGreetingPrompt || DEFAULT_ALTERNATE_GREETING_PROMPT).trim();
-    const prompt = specific + '\\n\\nGenerate greeting ' + (index + 1) + ' of ' + count + '. Make this opening distinct from other greetings in the same batch. ' +
-        (scenario.trim() ? '\\nScenario requested by the user: ' + scenario.trim() : '') +
-        '\\n\\n' + extra() + '\\n\\n' + cardText(c) +
-        '\\n\\nOutput only the greeting itself.';
+    const prompt = specific + '\n\nGenerate greeting ' + (index + 1) + ' of ' + count + '. Make this opening distinct from other greetings in the same batch. ' +
+        (scenario.trim() ? '\nScenario requested by the user: ' + scenario.trim() : '') +
+        '\n\n' + extra() + '\n\n' + cardText(c) +
+        '\n\nOutput only the greeting itself.';
     const out = cleanSourceText(stripFence(await llm(system, prompt)));
     if (!out) throw new Error('The AI returned an empty alternate greeting.');
     return out;
