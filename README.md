@@ -11,7 +11,7 @@ AI-powered batch tagging and creator-metadata cleanup for SillyTavern character 
 - Clear embedded tags, character version, and creator notes in bulk while preserving creator name.
 - Inline progress and errors; no popups, toast notifications, or confirmation dialogs.
 - Configure maximum tags (1–50), response budget, and additional AI instructions.
-- Generate 1–20 alternate greetings with a shared general prompt, a specialized per-greeting prompt, and an optional scenario.
+- Generate 1–20 alternate greetings with shared general instructions, an optional shared scenario, and a separate editable prompt for every greeting.
 - Edit and review generated greetings before saving them to the character card's `data.alternate_greetings` field.
 
 ## Installation
@@ -26,7 +26,7 @@ Alternatively clone into SillyTavern/data/<user>/extensions/tag-automation-silly
 2. Open Tag Automation and select characters. Search filters the library; Select visible selects the filtered results.
 3. Generate suggestions for selected characters. Requests run sequentially.
 4. Review each card's suggestions and approve only the changes you want to apply.
-5. For alternate greetings, select exactly one character, set the greeting count and scenario, customize both prompts, generate, edit the results, and save them to that character.
+5. For alternate greetings, select exactly one character, set the greeting count and optional shared scenario, customize the independent prompt for each greeting, generate, review or edit each prompt and result, and save the greetings to that character.
 6. Apply approved metadata changes or choose metadata fields to clean.
 
 ## Metadata behavior
