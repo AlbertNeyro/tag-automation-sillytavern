@@ -19,7 +19,9 @@ Name:[""], Age:[""], Gender:[""], Species:[""], Height:[""], Weight:[""], Figure
 
 Immediately after the filled template, provide an exactly 500-character natural-language summary of appearance and personality. The summary is separate from the template. Output only the profile and summary, with no preamble or commentary.]`;
 
-const DEFAULTS = { maxTags: 20, notesTokenLimit: 4096, extraInstructions: '', descriptionPrompt: DEFAULT_DESCRIPTION_PROMPT };
+const DEFAULT_ALTERNATE_GREETING_GENERAL_PROMPT = 'You write alternate first messages for SillyTavern character cards. Keep the character in-character, preserve established facts and voice, and make each greeting meaningfully distinct. Return only the greeting text, with no label, explanation, or quotation marks.';
+const DEFAULT_ALTERNATE_GREETING_PROMPT = 'Write one self-contained alternate greeting that establishes a playable opening situation, gives the user a clear opportunity to respond, and avoids deciding the user’s actions, thoughts, or dialogue. Do not repeat the character card’s existing first message.';
+const DEFAULTS = { maxTags: 20, notesTokenLimit: 4096, extraInstructions: '', descriptionPrompt: DEFAULT_DESCRIPTION_PROMPT, alternateGreetingCount: 3, alternateGreetingScenario: '', alternateGreetingGeneralPrompt: DEFAULT_ALTERNATE_GREETING_GENERAL_PROMPT, alternateGreetingPrompts: [DEFAULT_ALTERNATE_GREETING_PROMPT, DEFAULT_ALTERNATE_GREETING_PROMPT, DEFAULT_ALTERNATE_GREETING_PROMPT] };
 
 /* ------------------------------------------------------------------ */
 /* Small helpers                                                       */
@@ -30,7 +32,12 @@ function settings() {
     const c = ctx();
     if (!c?.extensionSettings) return { ...DEFAULTS };
     const s = (c.extensionSettings[KEY] ??= {});
-    for (const [k, v] of Object.entries(DEFAULTS)) if (s[k] === undefined) s[k] = v;
+    if (!Array.isArray(s.alternateGreetingPrompts)) {
+        const legacy = typeof s.alternateGreetingPrompt === 'string' && s.alternateGreetingPrompt.trim() ? s.alternateGreetingPrompt : DEFAULT_ALTERNATE_GREETING_PROMPT;
+        s.alternateGreetingPrompts = Array.from({ length: Math.max(1, Math.min(20, Number(s.alternateGreetingCount) || 3)) }, () => legacy);
+        delete s.alternateGreetingPrompt;
+    }
+    for (const [k, v] of Object.entries(DEFAULTS)) if (s[k] === undefined) s[k] = Array.isArray(v) ? [...v] : v;
     return s;
 }
 const persist = () => ctx()?.saveSettingsDebounced?.();
@@ -216,6 +223,26 @@ async function genPersonality(c) {
     return out;
 }
 
+/* ---- alternate greetings ---- */
+async function genAlternateGreeting(c, scenario, index, count, mainPrompt, specific) {
+    const system = String(mainPrompt || DEFAULT_ALTERNATE_GREETING_GENERAL_PROMPT).trim() +
+        '\n\nAdditional instructions for this greeting:\n' + String(specific || DEFAULT_ALTERNATE_GREETING_PROMPT).trim();
+    const prompt = 'Write alternate greeting ' + (index + 1) + ' of ' + count + ' for this SillyTavern character. Follow the main greeting prompt and the additional instructions for this greeting. Treat the individual instructions as refinements to the main prompt, not replacements. Keep the character in-character, preserve established facts, do not write the user’s actions or dialogue, and output only the greeting itself.' +
+        (String(scenario || '').trim() ? '\n\nShared scenario: ' + String(scenario).trim() : '') +
+        '\n\n' + extra() + '\n\n' + cardText(c);
+    const out = cleanSourceText(stripFence(await llm(system, prompt)));
+    if (!out) throw new Error('The AI returned an empty alternate greeting.');
+    return out;
+}
+async function genAlternateGreetings(c, scenario, mainPrompt, prompts, onProgress) {
+    const greetings = [];
+    for (let i = 0; i < prompts.length; i++) {
+        onProgress?.(i);
+        greetings.push(await genAlternateGreeting(c, scenario, i, prompts.length, mainPrompt, prompts[i]));
+    }
+    return greetings;
+}
+
 /* ---- creator's notes ---- */
 const NOTES_SYSTEM = `You create detailed, character-specific SillyTavern creator notes as JSON. Return exactly one valid JSON object and nothing else: no markdown fences, preamble, commentary, analysis, planning, or explanations.
 {"title":"character name","tagline":"short punchy epithet of 2-7 words","accent_color":"#rrggbb","background_color":"#rrggbb","paragraphs":["appearance paragraph","personality paragraph"],"closing":"one memorable closing line"}
@@ -391,8 +418,138 @@ function build() {
     const row = node('div', 'ta-actions'), apply = node('button', 'menu_button ta-button ta-button-primary', 'Apply approved changes');
     row.append(apply); work.append(what, run, results, row);
 
+    /* 03 alternate greetings */
+    const greetingsSection = section('03', 'Alternate greetings', 'Select exactly one character above. Give every greeting its own prompt, then generate and save.');
+    const greetingCount = node('input', 'text_pole'); greetingCount.type = 'number'; greetingCount.min = 1; greetingCount.max = 20; greetingCount.value = settings().alternateGreetingCount;
+    const greetingScenario = node('textarea', 'text_pole'); greetingScenario.rows = 2; greetingScenario.placeholder = 'Optional shared scenario'; greetingScenario.value = settings().alternateGreetingScenario;
+    const greetingMainPrompt = node('textarea', 'text_pole ta-code'); greetingMainPrompt.rows = 4; greetingMainPrompt.value = settings().alternateGreetingGeneralPrompt || DEFAULT_ALTERNATE_GREETING_GENERAL_PROMPT; greetingMainPrompt.placeholder = 'Shared instructions for every greeting';
+    const promptEditors = node('div', 'ta-results');
+    const greetingGenerate = node('button', 'menu_button ta-button ta-button-primary', 'Generate greetings'); greetingGenerate.type = 'button';
+    const greetingSave = node('button', 'menu_button ta-button ta-button-primary', 'Save to character'); greetingSave.type = 'button'; greetingSave.disabled = true;
+    const greetingOutput = node('div', 'ta-results');
+    const greetingTop = node('div', 'ta-settings-grid');
+    greetingTop.append(field('Number of greetings', greetingCount), field('Shared scenario (optional)', greetingScenario));
+    greetingsSection.append(greetingTop, field('Main greeting prompt (applies to every greeting)', greetingMainPrompt), node('p', 'ta-muted', 'Additional individual prompts'), promptEditors, greetingGenerate, greetingOutput, greetingSave);
+
+    let pendingGreetings = null, pendingGreetingAvatar = null;
+    const getGreetingPrompts = () => {
+        const cfg = settings();
+        const n = Math.max(1, Math.min(20, Math.round(Number(greetingCount.value) || 3)));
+        const saved = Array.isArray(cfg.alternateGreetingPrompts) ? cfg.alternateGreetingPrompts : [];
+        return Array.from({ length: n }, (_, i) => String(saved[i] ?? DEFAULT_ALTERNATE_GREETING_PROMPT));
+    };
+    const persistGreetingSettings = () => {
+        const cfg = settings();
+        cfg.alternateGreetingCount = Math.max(1, Math.min(20, Math.round(Number(greetingCount.value) || 3)));
+        cfg.alternateGreetingScenario = greetingScenario.value;
+        cfg.alternateGreetingGeneralPrompt = greetingMainPrompt.value;
+        cfg.alternateGreetingPrompts = [...promptEditors.querySelectorAll('textarea')].map(el => el.value);
+        greetingCount.value = cfg.alternateGreetingCount;
+        persist();
+    };
+    const drawGreetingPrompts = () => {
+        const prompts = getGreetingPrompts();
+        promptEditors.replaceChildren();
+        prompts.forEach((value, i) => {
+            const area = node('textarea', 'text_pole ta-code');
+            area.rows = 3; area.value = value; area.placeholder = 'Instructions for greeting ' + (i + 1);
+            const label = field('Greeting ' + (i + 1), area);
+            area.addEventListener('input', () => {
+                settings().alternateGreetingPrompts = [...promptEditors.querySelectorAll('textarea')].map(el => el.value);
+                persist();
+            });
+            promptEditors.append(label);
+        });
+        settings().alternateGreetingPrompts = prompts;
+        persist();
+    };
+    greetingCount.addEventListener('change', () => {
+        greetingCount.value = Math.max(1, Math.min(20, Math.round(Number(greetingCount.value) || 3)));
+        drawGreetingPrompts();
+        persistGreetingSettings();
+    });
+    greetingScenario.addEventListener('change', persistGreetingSettings);
+    greetingMainPrompt.addEventListener('input', persistGreetingSettings);
+    drawGreetingPrompts();
+
+    greetingGenerate.addEventListener('click', async (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (busy) return;
+        const picked = targets();
+        if (picked.length !== 1) {
+            status(message, 'Select exactly one character using the checkbox in the character list above.', 'warning');
+            return;
+        }
+        persistGreetingSettings();
+        const c = picked[0];
+        const prompts = [...promptEditors.querySelectorAll('textarea')].map(el => el.value.trim());
+        if (!prompts.length || prompts.some(p => !p)) {
+            status(message, 'Enter a prompt for every greeting before generating.', 'warning');
+            return;
+        }
+        pendingGreetings = null;
+        pendingGreetingAvatar = null;
+        greetingSave.disabled = true;
+        greetingGenerate.disabled = true;
+        greetingGenerate.textContent = 'Generating…';
+        greetingOutput.replaceChildren();
+        lock(true);
+        try {
+            const generated = await genAlternateGreetings(c, greetingScenario.value, greetingMainPrompt.value, prompts, i => {
+                status(message, 'Generating greeting ' + (i + 1) + ' of ' + prompts.length + ' for ' + cname(c) + '…');
+            });
+            generated.forEach((g, i) => {
+                const area = node('textarea', 'text_pole ta-code');
+                area.rows = 7; area.value = g;
+                area.addEventListener('input', () => { generated[i] = area.value; });
+                greetingOutput.append(field('Generated greeting ' + (i + 1), area));
+            });
+            pendingGreetings = generated;
+            pendingGreetingAvatar = c.avatar;
+            greetingSave.disabled = false;
+            status(message, 'Generated ' + generated.length + ' greeting(s). Review them, then save.', 'success');
+        } catch (e) {
+            console.error('Alternate greeting generation failed:', e);
+            status(message, 'Generation failed: ' + (e?.message || String(e)), 'warning');
+        } finally {
+            lock(false);
+            greetingGenerate.disabled = false;
+            greetingGenerate.textContent = 'Generate greetings';
+        }
+    });
+    greetingSave.addEventListener('click', async (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (busy || !pendingGreetings || !pendingGreetingAvatar) return;
+        const c = chars().find(v => v.avatar === pendingGreetingAvatar);
+        if (!c) {
+            status(message, 'The selected character is no longer available. Select it again and regenerate.', 'warning');
+            return;
+        }
+        const greetings = pendingGreetings.map(v => String(v || '').trim());
+        if (!greetings.length || greetings.some(v => !v)) {
+            status(message, 'Each generated greeting must contain text before saving.', 'warning');
+            return;
+        }
+        greetingSave.disabled = true;
+        lock(true);
+        try {
+            await save(c, { data: { alternate_greetings: greetings } });
+            pendingGreetings = null;
+            pendingGreetingAvatar = null;
+            status(message, 'Saved ' + greetings.length + ' alternate greeting(s) to ' + cname(c) + '.', 'success');
+        } catch (e) {
+            console.error('Saving alternate greetings failed:', e);
+            status(message, 'Save failed: ' + (e?.message || String(e)), 'warning');
+            greetingSave.disabled = false;
+        } finally {
+            lock(false);
+        }
+    });
+
     /* 03 notes viewer */
-    const view = section('03', "Creator's notes viewer", 'Check how any character\'s current creator notes render.');
+    const view = section('04', "Creator's notes viewer", 'Check how any character\'s current creator notes render.');
     const viewSel = node('select', 'text_pole'), toggle = node('div', 'ta-actions');
     const btnRender = node('button', 'menu_button ta-button ta-button-quiet', 'Rendered'), btnSource = node('button', 'menu_button ta-button ta-button-quiet', 'HTML source');
     toggle.append(btnRender, btnSource);
@@ -415,7 +572,7 @@ function build() {
     btnSource.addEventListener('click', () => { pane.el.hidden = true; srcArea.hidden = false; });
 
     /* 04 cleanup */
-    const clean = section('04', 'Metadata cleanup', 'Clears the ticked fields on every selected card (you will be asked to confirm). Creator name is preserved.');
+    const clean = section('05', 'Metadata cleanup', 'Clears the ticked fields on every selected card (you will be asked to confirm). Creator name is preserved.');
     const checks = node('div', 'ta-metadata');
     [['tags', 'All tags', 'embedded card tags + tag list'], ['characterVersion', 'Character version', 'data.character_version'], ['creatorNotes', 'Creator notes', 'data.creator_notes']].forEach(([v, t, p]) => {
         const l = node('label', 'ta-check-option'), i = document.createElement('input'); i.type = 'checkbox'; i.value = v; l.append(i, node('span', '', t), node('small', '', p)); checks.append(l);
@@ -423,7 +580,7 @@ function build() {
     const cleanBtn = node('button', 'menu_button ta-button ta-button-danger', 'Clean selected metadata on selected characters');
     clean.append(checks, cleanBtn);
 
-    panel.append(header, opts, choose, work, view, clean, message); host.append(panel);
+    panel.append(header, opts, choose, work, greetingsSection, view, clean, message); host.append(panel);
 
     /* ---------------- state ---------------- */
     const selected = new Set(), store = new Map();
