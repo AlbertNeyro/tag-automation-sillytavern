@@ -379,7 +379,7 @@ function build() {
 
     /* header */
     const header = node('div', 'ta-header'), brand = node('div', 'ta-brand');
-    brand.append(node('div', 'ta-eyebrow', 'CHARACTER TOOLKIT'), node('h3', '', 'Tag Automation'), node('p', 'ta-muted', 'Generate tags, descriptions, personality summaries and creator notes. Nothing is saved until you approve it.'));
+    brand.append(node('div', 'ta-eyebrow', 'CHARACTER TOOLKIT'), node('p', 'ta-muted', 'Generate tags, descriptions, personality summaries and creator notes. Nothing is saved until you approve it.'));
     header.append(brand, node('span', 'ta-version', 'AI POWERED'));
 
     /* settings */
