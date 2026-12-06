@@ -544,10 +544,18 @@ function build() {
         greetingSave.disabled = true;
         lock(true);
         try {
-            await save(c, { data: { alternate_greetings: greetings } });
+            // Re-read the card immediately before writing so existing alternates
+            // (including changes made since this panel was opened) are preserved.
+            const latest = await fetchCard(c);
+            const existing = Array.isArray(latest.data?.alternate_greetings)
+                ? latest.data.alternate_greetings
+                : Array.isArray(latest.alternate_greetings) ? latest.alternate_greetings : [];
+            const combined = [...existing, ...greetings];
+            await save(c, { data: { alternate_greetings: combined } });
             pendingGreetings = null;
             pendingGreetingAvatar = null;
-            status(message, 'Saved ' + greetings.length + ' alternate greeting(s) to ' + cname(c) + '.', 'success');
+            greetingSave.disabled = true;
+            status(message, 'Added ' + greetings.length + ' alternate greeting(s) to ' + cname(c) + '. The card now has ' + combined.length + ' alternate greeting(s).', 'success');
         } catch (e) {
             console.error('Saving alternate greetings failed:', e);
             status(message, 'Save failed: ' + (e?.message || String(e)), 'warning');
