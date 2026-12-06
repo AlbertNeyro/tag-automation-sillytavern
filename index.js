@@ -425,7 +425,10 @@ function build() {
     /* 03 alternate greetings */
     const greetingsSection = section('03', 'Alternate greetings', 'Select exactly one character above. Give every greeting its own prompt, then generate and save.');
     const greetingCount = node('input', 'text_pole'); greetingCount.type = 'number'; greetingCount.min = 1; greetingCount.max = 20; greetingCount.value = settings().alternateGreetingCount;
-    const greetingScenario = node('textarea', 'text_pole'); greetingScenario.rows = 2; greetingScenario.placeholder = 'Optional shared scenario'; greetingScenario.value = settings().alternateGreetingScenario;\n    const greetingMode = node('select', 'text_pole');\n    [['scratch', 'Generate from scratch'], ['based', 'Generate based on existing greeting']].forEach(([value, label]) => { const option = document.createElement('option'); option.value = value; option.textContent = label; greetingMode.append(option); });\n    greetingMode.value = settings().alternateGreetingMode === 'based' ? 'based' : 'scratch';
+    const greetingScenario = node('textarea', 'text_pole'); greetingScenario.rows = 2; greetingScenario.placeholder = 'Optional shared scenario'; greetingScenario.value = settings().alternateGreetingScenario;
+    const greetingMode = node('select', 'text_pole');
+    [['scratch', 'Generate from scratch'], ['based', 'Generate based on existing greeting']].forEach(([value, label]) => { const option = document.createElement('option'); option.value = value; option.textContent = label; greetingMode.append(option); });
+    greetingMode.value = settings().alternateGreetingMode === 'based' ? 'based' : 'scratch';
     const greetingMainPrompt = node('textarea', 'text_pole ta-code'); greetingMainPrompt.rows = 4; greetingMainPrompt.value = settings().alternateGreetingGeneralPrompt || DEFAULT_ALTERNATE_GREETING_GENERAL_PROMPT; greetingMainPrompt.placeholder = 'Shared instructions for every greeting';
     const promptEditors = node('div', 'ta-results');
     const greetingGenerate = node('button', 'menu_button ta-button ta-button-primary', 'Generate greetings'); greetingGenerate.type = 'button';
@@ -445,7 +448,8 @@ function build() {
     const persistGreetingSettings = () => {
         const cfg = settings();
         cfg.alternateGreetingCount = Math.max(1, Math.min(20, Math.round(Number(greetingCount.value) || 3)));
-        cfg.alternateGreetingScenario = greetingScenario.value;\n        cfg.alternateGreetingMode = greetingMode.value;
+        cfg.alternateGreetingScenario = greetingScenario.value;
+        cfg.alternateGreetingMode = greetingMode.value;
         cfg.alternateGreetingGeneralPrompt = greetingMainPrompt.value;
         cfg.alternateGreetingPrompts = [...promptEditors.querySelectorAll('textarea')].map(el => el.value);
         greetingCount.value = cfg.alternateGreetingCount;
@@ -472,7 +476,8 @@ function build() {
         drawGreetingPrompts();
         persistGreetingSettings();
     });
-    greetingScenario.addEventListener('change', persistGreetingSettings);\n    greetingMode.addEventListener('change', persistGreetingSettings);
+    greetingScenario.addEventListener('change', persistGreetingSettings);
+    greetingMode.addEventListener('change', persistGreetingSettings);
     greetingMainPrompt.addEventListener('input', persistGreetingSettings);
     drawGreetingPrompts();
 
