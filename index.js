@@ -405,7 +405,7 @@ function build() {
     };
 
     /* 01 choose */
-    const choose = section('01', 'Choose characters', 'Search your library and select any number of cards.');
+    const choose = section('01', 'Choose characters', 'Select cards directly from your library. You do not need to open a character or switch the active chat.');
     const bar = node('div', 'ta-picker-toolbar'), search = node('input', 'text_pole'); search.type = 'search'; search.placeholder = 'Search characters…';
     const count = node('span', 'ta-count', '0 selected'), selectVisible = node('button', 'menu_button ta-button ta-button-quiet', 'Select visible'), clear = node('button', 'menu_button ta-button ta-button-quiet', 'Clear selection');
     const list = node('div', 'ta-character-list');
@@ -491,7 +491,13 @@ function build() {
             return;
         }
         persistGreetingSettings();
-        const c = picked[0];
+        let c;
+        try {
+            c = await loadTarget(picked[0]);
+        } catch (e) {
+            status(message, 'Could not load the selected character card: ' + (e?.message || String(e)), 'warning');
+            return;
+        }
         const prompts = [...promptEditors.querySelectorAll('textarea')].map(el => el.value.trim());
         if (!prompts.length || prompts.some(p => !p)) {
             status(message, 'Enter a prompt for every greeting before generating.', 'warning');
