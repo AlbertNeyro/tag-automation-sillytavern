@@ -589,7 +589,19 @@ function build() {
     const cleanBtn = node('button', 'menu_button ta-button ta-button-danger', 'Clean selected metadata on selected characters');
     clean.append(checks, cleanBtn);
 
-    panel.append(header, opts, choose, work, greetingsSection, view, clean, message); host.append(panel);
+    panel.append(header, opts, choose, work, greetingsSection, view, clean, message);
+
+    // Use SillyTavern's native inline drawer so the extension can be collapsed
+    // with the same header interaction and styling as built-in extensions.
+    const drawer = node('div', 'inline-drawer ta-drawer');
+    const drawerToggle = node('div', 'inline-drawer-toggle inline-drawer-header ta-drawer-toggle');
+    const drawerTitle = node('strong', '', 'Tag Automation');
+    const drawerIcon = node('div', 'inline-drawer-icon fa-solid fa-circle-chevron-down down');
+    drawerToggle.append(drawerTitle, drawerIcon);
+    const drawerContent = node('div', 'inline-drawer-content ta-drawer-content');
+    drawerContent.append(panel);
+    drawer.append(drawerToggle, drawerContent);
+    host.append(drawer);
 
     /* ---------------- state ---------------- */
     const selected = new Set(), store = new Map();
