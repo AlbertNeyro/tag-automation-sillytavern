@@ -614,6 +614,12 @@ function build() {
     /* ---------------- state ---------------- */
     const selected = new Set(), store = new Map();
     const targets = () => chars().filter(c => selected.has(c.avatar));
+    const loadTarget = async c => {
+        const full = await fetchCard(c);
+        // The library list can contain shallow cards when lazy loading is enabled.
+        // Always use the server's full card data, regardless of the active chat.
+        return { ...c, ...full, avatar: c.avatar };
+    };
     const updateCount = () => { count.textContent = selected.size + ' selected'; };
     let busy = false;
     const lock = on => { busy = on; [run, apply, cleanBtn].forEach(b => { b.disabled = on; }); };
@@ -704,8 +710,19 @@ function build() {
         lock(true); store.clear(); results.replaceChildren(); run.textContent = 'Generating…';
         let failedChars = 0;
         try {
-            for (const [idx, c] of picked.entries()) {
-                const r = { avatar: c.avatar, name: cname(c), errors: [], sections: {}, done: false };
+            for (const [idx, listed] of picked.entries()) {
+                const r = { avatar: listed.avatar, name: cname(listed), errors: [], sections: {}, done: false };
+                let c;
+                try {
+                    c = await loadTarget(listed);
+                    r.name = cname(c);
+                } catch (e) {
+                    r.errors.push('Could not load full character card: ' + (e?.message || String(e)));
+                    failedChars++;
+                    store.set(listed.avatar, r);
+                    addCard(listed, r);
+                    continue;
+                }
                 for (const [key, fn, label] of JOBS) {
                     if (!kindBoxes[key].checked) continue;
                     status(message, 'Generating ' + label + ' for ' + r.name + ' (' + (idx + 1) + ' of ' + picked.length + ')…');
@@ -729,8 +746,11 @@ function build() {
         const failures = [];
         for (const r of store.values()) {
             if (r.done) continue;
-            const c = chars().find(v => v.avatar === r.avatar);
-            if (!c) { bad++; failures.push(r.name + ': character no longer exists'); continue; }
+            const listed = chars().find(v => v.avatar === r.avatar);
+            if (!listed) { bad++; failures.push(r.name + ': character no longer exists'); continue; }
+            let c;
+            try { c = await loadTarget(listed); }
+            catch (e) { bad++; failures.push(r.name + ': could not load full card: ' + (e?.message || String(e))); continue; }
             const s = r.sections, patch = { data: {} }, top = [], applied = [];
             let chosenTags = null;
             if (s.tags?.active()) {
