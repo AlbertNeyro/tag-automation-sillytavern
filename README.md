@@ -12,7 +12,7 @@ AI-powered batch tagging and creator-metadata cleanup for SillyTavern character 
 - Inline progress and errors; no popups, toast notifications, or confirmation dialogs.
 - Configure maximum tags (1–50), response budget, and additional AI instructions.
 - Generate 1–20 alternate greetings using a shared, editable main greeting prompt, an optional shared scenario, and a separate additional prompt for every greeting. Choose to generate wholly from scratch (excluding the existing first message) or use the existing first message as a reference while creating a genuinely new opening. Each individual prompt complements the main prompt rather than replacing it.
-- Edit and review generated greetings before saving them to the character card's `data.alternate_greetings` field.
+- Edit and review generated greetings before saving them to the character card's `data.alternate_greetings` field. Saving appends new greetings to existing alternate greetings instead of replacing them.
 
 ## Installation
 In SillyTavern, open Extensions → Download Extensions & Assets → Install extension, then enter:
