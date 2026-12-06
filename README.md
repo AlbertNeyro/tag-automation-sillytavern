@@ -23,7 +23,7 @@ Alternatively clone into SillyTavern/data/<user>/extensions/tag-automation-silly
 
 ## Usage
 1. Configure a connected Main API model in API Connections and activate the desired Connection Profile.
-2. Open Tag Automation and select characters. Search filters the library; Select visible selects the filtered results.
+2. Open Tag Automation and select characters directly in its library list. Search filters the list; Select visible selects the filtered results and Clear selection resets it. You do not need to open a character card or switch the active chat. The extension loads each selected card's full data from SillyTavern before generation and saving.
 3. Generate suggestions for selected characters. Requests run sequentially.
 4. Review each card's suggestions and approve only the changes you want to apply.
 5. For alternate greetings, select exactly one character, set the greeting count and generation mode, optionally add a shared scenario, edit the main greeting prompt, add complementary instructions for each individual greeting, generate, review or edit the results, and save the greetings to that character.
